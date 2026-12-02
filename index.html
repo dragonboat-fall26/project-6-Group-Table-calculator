@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Table Groups Tool</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --card: #fff; --ink: #1f2937; --muted: #6b7280;
+    --accent: #2563eb; --accent-dark: #1d4ed8; --line: #d9deea; --err: #b91c1c; --ok: #166534;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+         background: var(--bg); color: var(--ink); line-height: 1.45; }
+  header { background: var(--accent); color: #fff; padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 1.6rem; }
+  header p { margin: 4px 0 0; opacity: .9; font-size: .95rem; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  section.step { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+                 padding: 16px 20px; margin-bottom: 16px; }
+  section.step h2 { margin: 0 0 10px; font-size: 1.1rem; }
+  .num { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+         border-radius: 50%; background: var(--accent); color: #fff; margin-right: 8px; font-size: .95rem; }
+  label { font-weight: 600; }
+  input[type=number] { width: 100px; padding: 8px; font-size: 1rem; border: 1px solid var(--line);
+                       border-radius: 8px; }
+  .option { display: block; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px;
+            margin-bottom: 10px; cursor: pointer; font-weight: 400; }
+  .option:has(input:checked) { border-color: var(--accent); background: #eff4ff; }
+  .option .title { font-weight: 600; }
+  .option .desc { color: var(--muted); font-size: .9rem; margin-left: 24px; }
+  .option .fields { margin: 8px 0 0 24px; display: none; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .option:has(input:checked) .fields { display: flex; }
+  .hint { color: var(--muted); font-size: .88rem; }
+  button { font-size: 1rem; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--accent);
+           background: var(--accent); color: #fff; cursor: pointer; font-weight: 600; }
+  button:hover { background: var(--accent-dark); }
+  button.secondary { background: #fff; color: var(--accent); }
+  button.secondary:hover { background: #eff4ff; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  #message { margin-top: 12px; font-weight: 600; }
+  #message.error { color: var(--err); }
+  #message.ok { color: var(--ok); }
+  #summary { background: #eff4ff; border: 1px solid #c7d7fb; border-radius: 10px; padding: 12px 16px;
+             margin-bottom: 14px; }
+  #summary ul { margin: 6px 0 0 18px; padding: 0; }
+  #groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .group { border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow: hidden;
+           break-inside: avoid; }
+  .group h3 { margin: 0; padding: 8px 12px; background: var(--accent); color: #fff; font-size: 1rem;
+              display: flex; justify-content: space-between; gap: 8px; }
+  .group h3 span { font-weight: 400; font-size: .85rem; opacity: .95; }
+  .group.small h3 { background: #b45309; }
+  .group .range { padding: 6px 12px 0; color: var(--muted); font-size: .85rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 12px 12px; }
+  .chip { background: #f1f5f9; border: 1px solid var(--line); border-radius: 999px;
+          padding: 2px 9px; font-size: .85rem; white-space: nowrap; }
+  #results { display: none; }
+  @media print {
+    header p, #inputs, .actions, #message { display: none !important; }
+    body { background: #fff; }
+    section.step, .group { border-color: #999; }
+    .group h3 { background: #ddd !important; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #groups { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Table Groups Tool</h1>
+  <p>Divide your class into table groups — works completely offline.</p>
+</header>
+
+<main>
+  <div id="inputs">
+    <!-- STEP 1 -->
+    <section class="step">
+      <h2><span class="num">1</span>Enter class size</h2>
+      <label for="classSize">Number of students (1–1,000):</label>
+      <input type="number" id="classSize" min="1" max="1000" step="1" value="30">
+      <div class="hint">Students will be numbered Student 1 through Student N.</div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="step">
+      <h2><span class="num">2</span>Choose how to split</h2>
+
+      <label class="option">
+        <input type="radio" name="mode" value="groups" checked>
+        <span class="title">Set number of groups</span>
+        <div class="desc">You choose how many groups; the app calculates the group sizes.</div>
+        <div class="fields">
+          Number of groups: <input type="number" id="numGroups" min="1" step="1" value="5">
+        </div>
+      </label>
+
+      <label class="option">
+        <input type="radio" name="mode" value="size">
+        <span class="title">Do the math for me</span>
+        <div class="desc">You choose a target group size; the app calculates the number of groups.</div>
+        <div class="fields">
+          Target group size: <input type="number" id="targetSize" min="1" step="1" value="4">
+        </div>
+      </label>
+
+      <label class="option">
+        <input type="radio" name="mode" value="atleast">
+        <span class="title">Make at least ___ groups of size ___</span>
+        <div class="desc">Reserve some groups at a set size, then divide the remaining students among themselves.</div>
+        <div class="fields">
+          Make at least <input type="number" id="minGroups" min="1" step="1" value="2">
+          groups of size <input type="number" id="minSize" min="1" step="1" value="6">
+        </div>
+      </label>
+    </section>
+
+    <!-- STEP 3 -->
+    <section class="step">
+      <h2><span class="num">3</span>Split groups — are leftovers OK?</h2>
+      <label class="option">
+        <input type="radio" name="leftover" value="yes" checked>
+        <span class="title">Yes — leftovers are OK (different group size)</span>
+        <div class="desc">Keep the full groups at the target size and put any remaining students together in a smaller, separate group.</div>
+      </label>
+      <label class="option">
+        <input type="radio" name="leftover" value="no">
+        <span class="title">No — leftovers are not OK (even group size)</span>
+        <div class="desc">Include everyone and spread students as evenly as possible, so some groups may be one student larger.</div>
+      </label>
+    </section>
+
+    <!-- STEP 4 -->
+    <section class="step">
+      <h2><span class="num">4</span>Create groups</h2>
+      <div class="actions">
+        <button id="createBtn" type="button">Create Groups</button>
+        <button id="resetBtn" type="button" class="secondary">Reset</button>
+      </div>
+      <div id="message" role="status" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <!-- RESULTS (same page, below the steps) -->
+  <section class="step" id="results">
+    <h2>Your Groups</h2>
+    <div id="summary"></div>
+    <div class="actions" style="margin-bottom:14px;">
+      <button type="button" id="printBtn" class="secondary">Print</button>
+      <button type="button" id="copyBtn" class="secondary">Copy as text</button>
+    </div>
+    <div id="groups"></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+  const getRadio = name => document.querySelector('input[name="' + name + '"]:checked').value;
+
+  // Spread `total` students across `count` groups as evenly as possible (larger groups first).
+  function spreadEvenly(total, count) {
+    const base = Math.floor(total / count), extra = total % count;
+    const sizes = [];
+    for (let i = 0; i < count; i++) sizes.push(base + (i < extra ? 1 : 0));
+    return sizes;
+  }
+
+  // Full groups of `size`, remaining students in one smaller group.
+  function fullPlusLeftover(total, size) {
+    const sizes = [];
+    const full = Math.floor(total / size), rem = total % size;
+    for (let i = 0; i < full; i++) sizes.push(size);
+    if (rem > 0) sizes.push(rem);
+    return sizes;
+  }
+
+  // Returns { sizes: [...], notes: [...] } or { error: "..." }
+  function calculate(N, mode, leftoverOK, vals) {
+    const notes = [];
+
+    if (mode === "groups") {
+      const G = vals.groups;
+      if (G > N) return { error: "You can't make " + G + " groups from only " + N + " students." };
+      if (leftoverOK) {
+        const s = Math.ceil(N / G);
+        const last = N - (G - 1) * s;
+        if (last < 1) {
+          return { error: "With " + N + " students and " + G + " groups, a smaller leftover group isn't possible " +
+                          "(full groups of " + s + " would use everyone before reaching " + G + " groups). " +
+                          "Try fewer groups, or choose “No” in Step 3 to spread students evenly." };
+        }
+        const sizes = [];
+        for (let i = 0; i < G - 1; i++) sizes.push(s);
+        sizes.push(last);
+        if (last === s) notes.push("Everyone divides evenly — no leftover group needed.");
+        return { sizes, notes };
+      }
+      return { sizes: spreadEvenly(N, G), notes };
+    }
+
+    if (mode === "size") {
+      const S = vals.size;
+      if (S >= N) {
+        notes.push("Target size (" + S + ") is at least the class size, so everyone is in one group.");
+        return { sizes: [N], notes };
+      }
+      if (leftoverOK) return { sizes: fullPlusLeftover(N, S), notes };
+      const count = Math.max(1, Math.floor(N / S));
+      return { sizes: spreadEvenly(N, count), notes };
+    }
+
+    if (mode === "atleast") {
+      const K = vals.minGroups, S = vals.minSize;
+      if (K * S > N) {
+        return { error: K + " groups of " + S + " needs " + (K * S) + " students, but the class has only " + N + "." };
+      }
+      const sizes = [];
+      for (let i = 0; i < K; i++) sizes.push(S);
+      const R = N - K * S;
+      if (R === 0) {
+        notes.push("The reserved groups use everyone — no remaining students.");
+        return { sizes, notes };
+      }
+      notes.push(K + " groups of " + S + " reserved; the other " + R + " students were divided among themselves.");
+      if (leftoverOK) {
+        return { sizes: sizes.concat(fullPlusLeftover(R, S)), notes };
+      }
+      const count = Math.max(1, Math.floor(R / S));
+      if (R < S) notes.push("The remaining " + R + " students form one group smaller than " + S + ".");
+      return { sizes: sizes.concat(spreadEvenly(R, count)), notes };
+    }
+  }
+
+  function readInt(id) {
+    const el = $(id);
+    const raw = el.value.trim();
+    if (raw === "" || !/^\d+$/.test(raw)) return NaN;
+    return parseInt(raw, 10);
+  }
+
+  function showMessage(text, type) {
+    const m = $("message");
+    m.textContent = text || "";
+    m.className = type || "";
+  }
+
+  let lastGroups = []; // array of {start, end, size}
+
+  function create() {
+    showMessage("");
+    const N = readInt("classSize");
+    if (isNaN(N) || N < 1 || N > 1000) {
+      return fail("Step 1: enter a whole number of students from 1 to 1,000.");
+    }
+    const mode = getRadio("mode");
+    const leftoverOK = getRadio("leftover") === "yes";
+    const vals = {};
+
+    if (mode === "groups") {
+      vals.groups = readInt("numGroups");
+      if (isNaN(vals.groups) || vals.groups < 1) return fail("Step 2: enter a whole number of groups (1 or more).");
+    } else if (mode === "size") {
+      vals.size = readInt("targetSize");
+      if (isNaN(vals.size) || vals.size < 1) return fail("Step 2: enter a target group size (1 or more).");
+    } else {
+      vals.minGroups = readInt("minGroups");
+      vals.minSize = readInt("minSize");
+      if (isNaN(vals.minGroups) || vals.minGroups < 1 || isNaN(vals.minSize) || vals.minSize < 1) {
+        return fail("Step 2: enter whole numbers (1 or more) for the number of groups and the group size.");
+      }
+    }
+
+    const result = calculate(N, mode, leftoverOK, vals);
+    if (result.error) return fail(result.error);
+    render(N, result.sizes, result.notes);
+    showMessage("Groups created below.", "ok");
+    $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function fail(msg) {
+    showMessage(msg, "error");
+    $("results").style.display = "none";
+    lastGroups = [];
+  }
+
+  function render(N, sizes, notes) {
+    // Build groups sequentially: Student 1.. in order (no randomizing).
+    lastGroups = [];
+    let next = 1;
+    sizes.forEach(sz => {
+      lastGroups.push({ start: next, end: next + sz - 1, size: sz });
+      next += sz;
+    });
+
+    // Summary
+    const counts = {};
+    sizes.forEach(s => counts[s] = (counts[s] || 0) + 1);
+    const keys = Object.keys(counts).map(Number).sort((a, b) => b - a);
+    let html = "<strong>" + N + " students → " + sizes.length + " group" + (sizes.length === 1 ? "" : "s") + "</strong><ul>";
+    keys.forEach(k => {
+      html += "<li>" + counts[k] + " group" + (counts[k] === 1 ? "" : "s") + " of " + k +
+              " student" + (k === 1 ? "" : "s") + "</li>";
+    });
+    html += "</ul>";
+    notes.forEach(n => { html += '<div class="hint" style="margin-top:6px;">' + n + "</div>"; });
+    $("summary").innerHTML = html;
+
+    // Group cards
+    const maxSize = Math.max.apply(null, sizes);
+    const frag = document.createDocumentFragment();
+    lastGroups.forEach((g, i) => {
+      const card = document.createElement("div");
+      card.className = "group" + (g.size < maxSize ? " small" : "");
+
+      const h = document.createElement("h3");
+      h.innerHTML = "Group " + (i + 1) + "<span>" + g.size + " student" + (g.size === 1 ? "" : "s") + "</span>";
+      card.appendChild(h);
+
+      const range = document.createElement("div");
+      range.className = "range";
+      range.textContent = g.size === 1 ? "Student " + g.start : "Students " + g.start + "–" + g.end;
+      card.appendChild(range);
+
+      const chips = document.createElement("div");
+      chips.className = "chips";
+      for (let s = g.start; s <= g.end; s++) {
+        const c = document.createElement("span");
+        c.className = "chip";
+        c.textContent = "Student " + s;
+        chips.appendChild(c);
+      }
+      card.appendChild(chips);
+      frag.appendChild(card);
+    });
+    const container = $("groups");
+    container.innerHTML = "";
+    container.appendChild(frag);
+    $("results").style.display = "block";
+  }
+
+  function groupsAsText() {
+    return lastGroups.map((g, i) => {
+      const names = [];
+      for (let s = g.start; s <= g.end; s++) names.push("Student " + s);
+      return "Group " + (i + 1) + " (" + g.size + "): " + names.join(", ");
+    }).join("\n");
+  }
+
+  function copyText() {
+    const text = groupsAsText();
+    const done = () => showMessage("Copied to clipboard.", "ok");
+    const fallback = () => {
+      const ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) { showMessage("Copy failed — please select and copy manually.", "error"); }
+      document.body.removeChild(ta);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else fallback();
+  }
+
+  function reset() {
+    $("classSize").value = 30;
+    $("numGroups").value = 5;
+    $("targetSize").value = 4;
+    $("minGroups").value = 2;
+    $("minSize").value = 6;
+    document.querySelector('input[name="mode"][value="groups"]').checked = true;
+    document.querySelector('input[name="leftover"][value="yes"]').checked = true;
+    $("results").style.display = "none";
+    lastGroups = [];
+    showMessage("");
+  }
+
+  $("createBtn").addEventListener("click", create);
+  $("resetBtn").addEventListener("click", reset);
+  $("printBtn").addEventListener("click", () => window.print());
+  $("copyBtn").addEventListener("click", copyText);
+  document.addEventListener("keydown", e => {
+    if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type === "number") create();
+  });
+})();
+</script>
+</body>
+</html>
